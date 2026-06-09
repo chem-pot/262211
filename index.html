@@ -1,0 +1,1626 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>분자의 구조와 극성 시뮬레이션</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Malgun Gothic', sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* ══════════════════════════════
+           과학실 배경 전체
+        ══════════════════════════════ */
+        .lab-background {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        /* 천장 */
+        .ceiling {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 6%;
+            background: linear-gradient(180deg, #d0d8e0 0%, #b8c4cc 100%);
+        }
+
+        /* 형광등 */
+        .fluorescent-light {
+            position: absolute;
+            top: 1%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 35%;
+            height: 3%;
+            background: linear-gradient(180deg, #e8eef0 0%, #ffffff 50%, #e0eaf0 100%);
+            border-radius: 4px;
+            box-shadow:
+                0 0 30px rgba(220,240,255,0.9),
+                0 0 80px rgba(180,220,255,0.5),
+                0 0 150px rgba(150,200,255,0.3);
+        }
+
+        .fluorescent-light::before {
+            content: '';
+            position: absolute;
+            top: 20%; left: 5%;
+            width: 90%; height: 60%;
+            background: rgba(255,255,255,0.95);
+            border-radius: 3px;
+        }
+
+        /* 형광등 빛 퍼짐 */
+        .light-beam {
+            position: absolute;
+            top: 4%;
+            left: 25%;
+            width: 50%;
+            height: 60%;
+            background: radial-gradient(ellipse at top,
+                rgba(220,240,255,0.25) 0%,
+                rgba(200,225,255,0.08) 40%,
+                transparent 70%);
+            pointer-events: none;
+        }
+
+        /* 벽 */
+        .wall {
+            position: absolute;
+            top: 6%; left: 0;
+            width: 100%; height: 58%;
+            background: linear-gradient(180deg,
+                #dce8f0 0%,
+                #cfdce8 40%,
+                #c8d5e2 100%);
+        }
+
+        /* 벽 타일 줄눈 효과 */
+        .wall-tiles {
+            position: absolute;
+            top: 6%; left: 0;
+            width: 100%; height: 58%;
+            background-image:
+                linear-gradient(rgba(180,200,215,0.4) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(180,200,215,0.4) 1px, transparent 1px);
+            background-size: 60px 60px;
+        }
+
+        /* 칠판 */
+        .blackboard {
+            position: absolute;
+            top: 9%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 55%;
+            height: 30%;
+            background: linear-gradient(160deg,
+                #1b4332 0%, #2d6a4f 30%,
+                #1b4332 60%, #245e40 100%);
+            border: 14px solid #6b4c11;
+            border-radius: 3px;
+            box-shadow:
+                0 6px 20px rgba(0,0,0,0.6),
+                inset 0 0 40px rgba(0,0,0,0.3),
+                inset 0 0 80px rgba(0,50,20,0.2);
+        }
+
+        /* 칠판 테두리 목재 질감 */
+        .blackboard::before {
+            content: '';
+            position: absolute;
+            top: -14px; left: -14px;
+            right: -14px; bottom: -14px;
+            border: 3px solid #8b6914;
+            border-radius: 3px;
+            box-shadow: inset 0 0 8px rgba(0,0,0,0.4);
+        }
+
+        /* 칠판 분필 자국 */
+        .blackboard::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background:
+                radial-gradient(ellipse 80% 40% at 30% 60%,
+                    rgba(255,255,255,0.03) 0%, transparent 100%),
+                radial-gradient(ellipse 60% 30% at 70% 30%,
+                    rgba(255,255,255,0.04) 0%, transparent 100%);
+        }
+
+        .board-content {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .board-title {
+            color: rgba(255,255,255,0.88);
+            font-size: 1.15em;
+            font-weight: bold;
+            letter-spacing: 2px;
+            text-shadow:
+                0 0 6px rgba(255,255,255,0.4),
+                1px 1px 2px rgba(0,0,0,0.5);
+            font-family: 'Malgun Gothic', sans-serif;
+        }
+
+        /* 칠판 분필 낙서선 */
+        .chalk-line {
+            width: 70%;
+            height: 1px;
+            background: rgba(255,255,255,0.25);
+            border-radius: 2px;
+            box-shadow: 0 0 3px rgba(255,255,255,0.2);
+        }
+
+        .chalk-formula {
+            color: rgba(255,255,200,0.7);
+            font-size: 0.82em;
+            letter-spacing: 3px;
+            text-shadow: 0 0 4px rgba(255,255,150,0.3);
+        }
+
+        /* 칠판 지우개 자국 */
+        .eraser-mark {
+            position: absolute;
+            bottom: 18%;
+            right: 12%;
+            width: 18%;
+            height: 22%;
+            background: rgba(255,255,255,0.04);
+            border-radius: 2px;
+            transform: rotate(-3deg);
+        }
+
+        /* 칠판 선반 */
+        .board-ledge {
+            position: absolute;
+            bottom: -22px;
+            left: -14px;
+            right: -14px;
+            height: 18px;
+            background: linear-gradient(180deg, #8b6914 0%, #6b4c11 100%);
+            border-radius: 0 0 4px 4px;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.4);
+        }
+
+        /* 분필 */
+        .chalk {
+            position: absolute;
+            bottom: -34px;
+            left: 12%;
+            width: 28px;
+            height: 9px;
+            background: linear-gradient(180deg, #f5f0e8 0%, #e8e0d0 100%);
+            border-radius: 2px;
+            transform: rotate(-15deg);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+
+        .chalk2 {
+            position: absolute;
+            bottom: -33px;
+            left: 20%;
+            width: 22px;
+            height: 8px;
+            background: linear-gradient(180deg, #f0d0d0 0%, #e0b8b8 100%);
+            border-radius: 2px;
+            transform: rotate(8deg);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+
+        /* 창문 */
+        .window {
+            position: absolute;
+            top: 10%;
+            width: 11%;
+            height: 25%;
+            background: linear-gradient(160deg,
+                #87ceeb 0%, #a8d8ea 30%,
+                #b8e4f0 60%, #90c8e0 100%);
+            border: 8px solid #8b6914;
+            border-radius: 2px;
+            box-shadow:
+                0 4px 15px rgba(0,0,0,0.4),
+                inset 0 0 20px rgba(135,206,235,0.5);
+        }
+
+        .window-left  { left: 3%; }
+        .window-right { right: 3%; }
+
+        /* 창문 십자 프레임 */
+        .window::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 50%;
+            transform: translateX(-50%);
+            width: 6px; height: 100%;
+            background: #8b6914;
+        }
+
+        .window::after {
+            content: '';
+            position: absolute;
+            top: 45%; left: 0;
+            width: 100%; height: 6px;
+            background: #8b6914;
+        }
+
+        /* 창문 햇빛 반사 */
+        .window-glare {
+            position: absolute;
+            top: 5%; left: 5%;
+            width: 35%; height: 40%;
+            background: linear-gradient(135deg,
+                rgba(255,255,255,0.6) 0%,
+                transparent 70%);
+            border-radius: 2px;
+        }
+
+        /* 창문 빛 줄기 */
+        .sunbeam {
+            position: absolute;
+            top: 10%;
+            opacity: 0.07;
+            pointer-events: none;
+        }
+
+        .sunbeam-left {
+            left: 9%;
+            width: 18%;
+            height: 55%;
+            background: linear-gradient(170deg,
+                rgba(255,240,180,0.8) 0%,
+                transparent 100%);
+            clip-path: polygon(0 0, 100% 0, 130% 100%, -30% 100%);
+        }
+
+        .sunbeam-right {
+            right: 9%;
+            width: 18%;
+            height: 55%;
+            background: linear-gradient(190deg,
+                rgba(255,240,180,0.8) 0%,
+                transparent 100%);
+            clip-path: polygon(0 0, 100% 0, 130% 100%, -30% 100%);
+        }
+
+        /* 벽 선반 */
+        .wall-shelf {
+            position: absolute;
+            top: 38%;
+            width: 14%;
+            height: 12px;
+            background: linear-gradient(180deg, #a07828 0%, #7a5c18 100%);
+            border-radius: 2px;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.5);
+        }
+
+        .shelf-left  { left: 2%; }
+        .shelf-right { right: 2%; }
+
+        /* 선반 위 소품들 */
+        .shelf-items {
+            position: absolute;
+            bottom: 12px;
+            width: 100%;
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-around;
+            padding: 0 4px;
+        }
+
+        /* 시험관 꽂이 */
+        .test-tube-rack {
+            position: absolute;
+            top: 40%;
+            left: 2%;
+            width: 13%;
+            height: 14%;
+            background: linear-gradient(180deg, #c8a050 0%, #a07828 100%);
+            border-radius: 3px;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.4);
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-around;
+            padding: 4px 6px;
+        }
+
+        .test-tube {
+            width: 14px;
+            height: 70%;
+            border-radius: 0 0 8px 8px;
+            border: 2px solid rgba(255,255,255,0.6);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .test-tube::after {
+            content: '';
+            position: absolute;
+            bottom: 0; left: 0;
+            width: 100%;
+            height: 55%;
+            border-radius: 0 0 6px 6px;
+        }
+
+        .tt-blue   { background: rgba(100,160,255,0.3); }
+        .tt-blue::after   { background: rgba(50,120,255,0.7); }
+        .tt-red    { background: rgba(255,100,100,0.3); }
+        .tt-red::after    { background: rgba(220,50,50,0.7); }
+        .tt-green  { background: rgba(100,220,100,0.3); }
+        .tt-green::after  { background: rgba(50,180,50,0.7); }
+        .tt-yellow { background: rgba(255,220,50,0.3); }
+        .tt-yellow::after { background: rgba(220,180,0,0.7); }
+        .tt-purple { background: rgba(180,100,255,0.3); }
+        .tt-purple::after { background: rgba(140,50,220,0.7); }
+
+        /* 바닥 */
+        .floor {
+            position: absolute;
+            bottom: 0; left: 0;
+            width: 100%; height: 36%;
+            background: linear-gradient(180deg,
+                #5a4a2a 0%, #4a3a1a 15%,
+                #3d3010 100%);
+        }
+
+        /* 바닥 타일 */
+        .floor-tiles {
+            position: absolute;
+            bottom: 0; left: 0;
+            width: 100%; height: 36%;
+            background-image:
+                linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px);
+            background-size: 80px 40px;
+        }
+
+        /* 실험대 */
+        .lab-table {
+            position: absolute;
+            bottom: 0; left: 0;
+            width: 100%; height: 33%;
+        }
+
+        /* 실험대 상판 */
+        .table-top {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 14px;
+            background: linear-gradient(180deg,
+                #c8a050 0%, #a07828 60%, #886418 100%);
+            box-shadow:
+                0 4px 12px rgba(0,0,0,0.6),
+                inset 0 2px 4px rgba(255,255,255,0.2);
+        }
+
+        /* 실험대 전면판 */
+        .table-front {
+            position: absolute;
+            top: 14px; left: 0;
+            width: 100%; height: calc(100% - 14px);
+            background: linear-gradient(180deg,
+                #6b4c11 0%, #5a3e0e 40%, #4a3208 100%);
+        }
+
+        /* 실험대 서랍 */
+        .drawer {
+            position: absolute;
+            top: 30px;
+            width: 120px;
+            height: 50px;
+            background: linear-gradient(180deg, #7a5618 0%, #6a4810 100%);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 2px;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.4);
+        }
+
+        .drawer-handle {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px; height: 8px;
+            background: linear-gradient(180deg, #c8a050 0%, #a07828 100%);
+            border-radius: 4px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.5);
+        }
+
+        .drawer1 { left: 5%; }
+        .drawer2 { left: calc(5% + 140px); }
+        .drawer3 { right: 5%; }
+        .drawer4 { right: calc(5% + 140px); }
+
+        /* 실험 도구들 (실험대 위) */
+        .equipment-area {
+            position: absolute;
+            top: -110px; left: 0;
+            width: 100%;
+            height: 110px;
+            display: flex;
+            align-items: flex-end;
+            pointer-events: none;
+        }
+
+        /* 비커 */
+        .beaker {
+            position: relative;
+            margin: 0 8px;
+        }
+
+        .beaker-body {
+            width: 52px;
+            height: 65px;
+            background: linear-gradient(135deg,
+                rgba(200,235,255,0.25) 0%,
+                rgba(150,210,240,0.15) 50%,
+                rgba(180,225,250,0.2) 100%);
+            border: 2px solid rgba(160,210,240,0.7);
+            border-radius: 0 0 6px 6px;
+            position: relative;
+            overflow: hidden;
+            box-shadow:
+                inset -6px 0 12px rgba(255,255,255,0.15),
+                inset 3px 0 8px rgba(0,0,0,0.1);
+        }
+
+        .beaker-liquid {
+            position: absolute;
+            bottom: 0; left: 0;
+            width: 100%;
+            border-radius: 0 0 4px 4px;
+        }
+
+        .beaker-rim {
+            width: 58px;
+            height: 8px;
+            background: linear-gradient(180deg,
+                rgba(180,225,250,0.6) 0%,
+                rgba(140,200,230,0.4) 100%);
+            border: 2px solid rgba(160,210,240,0.7);
+            border-radius: 3px 3px 0 0;
+            margin-left: -3px;
+        }
+
+        .beaker-spout {
+            position: absolute;
+            top: -2px; right: -4px;
+            width: 12px; height: 8px;
+            background: rgba(160,210,240,0.7);
+            border-radius: 0 3px 0 0;
+        }
+
+        /* 에를렌마이어 플라스크 */
+        .erlenmeyer {
+            position: relative;
+            margin: 0 8px;
+        }
+
+        .flask-svg {
+            filter: drop-shadow(0 3px 6px rgba(0,0,0,0.4));
+        }
+
+        /* 둥근 플라스크 */
+        .round-flask {
+            position: relative;
+            margin: 0 8px;
+        }
+
+        /* 분젠 버너 */
+        .bunsen-burner {
+            position: relative;
+            margin: 0 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .burner-flame {
+            width: 16px;
+            height: 28px;
+            background: linear-gradient(180deg,
+                rgba(100,180,255,0.9) 0%,
+                rgba(150,210,255,0.7) 30%,
+                rgba(255,160,0,0.8) 60%,
+                rgba(255,80,0,0.9) 100%);
+            border-radius: 50% 50% 30% 30%;
+            animation: flicker 0.8s ease-in-out infinite alternate;
+            box-shadow:
+                0 0 10px rgba(255,160,0,0.6),
+                0 0 20px rgba(255,100,0,0.3);
+        }
+
+        @keyframes flicker {
+            0%   { transform: scaleX(1) scaleY(1) rotate(-2deg); opacity: 0.9; }
+            50%  { transform: scaleX(0.88) scaleY(1.1) rotate(1deg); opacity: 1; }
+            100% { transform: scaleX(1.05) scaleY(0.95) rotate(-1deg); opacity: 0.85; }
+        }
+
+        .burner-tube {
+            width: 10px;
+            height: 30px;
+            background: linear-gradient(90deg, #888 0%, #bbb 40%, #999 100%);
+            border-radius: 2px;
+        }
+
+        .burner-base {
+            width: 38px;
+            height: 12px;
+            background: linear-gradient(180deg, #999 0%, #666 100%);
+            border-radius: 3px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+        }
+
+        .burner-collar {
+            width: 16px;
+            height: 10px;
+            background: linear-gradient(90deg, #777 0%, #aaa 50%, #777 100%);
+            border-radius: 2px;
+        }
+
+        /* 삼각대 */
+        .tripod {
+            position: relative;
+            margin: 0 8px;
+        }
+
+        /* 현미경 */
+        .microscope {
+            position: relative;
+            margin: 0 10px;
+        }
+
+        /* 시약병 */
+        .reagent-bottle {
+            position: relative;
+            margin: 0 6px;
+        }
+
+        .bottle-body {
+            width: 28px;
+            height: 55px;
+            background: linear-gradient(135deg,
+                rgba(180,220,180,0.35) 0%,
+                rgba(120,180,120,0.25) 100%);
+            border: 2px solid rgba(120,180,120,0.65);
+            border-radius: 3px 3px 5px 5px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .bottle-liquid {
+            position: absolute;
+            bottom: 0; left: 0;
+            width: 100%;
+            height: 65%;
+        }
+
+        .bottle-neck {
+            width: 16px;
+            height: 16px;
+            background: linear-gradient(135deg,
+                rgba(180,220,180,0.5) 0%,
+                rgba(120,180,120,0.4) 100%);
+            border: 2px solid rgba(120,180,120,0.65);
+            border-radius: 2px 2px 0 0;
+            margin: 0 auto;
+        }
+
+        .bottle-cap {
+            width: 18px;
+            height: 8px;
+            background: linear-gradient(180deg, #cc4444 0%, #aa2222 100%);
+            border-radius: 2px;
+            margin: 0 auto;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+        }
+
+        .bottle-label {
+            position: absolute;
+            top: 30%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 85%;
+            height: 30%;
+            background: rgba(255,255,255,0.7);
+            border-radius: 2px;
+        }
+
+        /* 저울 */
+        .scale {
+            position: relative;
+            margin: 0 10px;
+        }
+
+        /* 포스터 / 주기율표 */
+        .periodic-table-poster {
+            position: absolute;
+            top: 12%;
+            right: 17%;
+            width: 9%;
+            height: 18%;
+            background: linear-gradient(180deg, #f5f0e0 0%, #ede8d5 100%);
+            border: 3px solid #8b6914;
+            box-shadow: 2px 2px 8px rgba(0,0,0,0.4);
+            overflow: hidden;
+        }
+
+        .poster-grid {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 1px;
+            padding: 3px;
+            height: 100%;
+        }
+
+        .poster-cell {
+            background: rgba(100,150,200,0.4);
+            border-radius: 1px;
+            font-size: 3px;
+        }
+
+        .poster-cell.metal    { background: rgba(255,180,100,0.5); }
+        .poster-cell.nonmetal { background: rgba(100,200,150,0.5); }
+        .poster-cell.noble    { background: rgba(200,100,200,0.5); }
+
+        /* 안전 수칙 포스터 */
+        .safety-poster {
+            position: absolute;
+            top: 12%;
+            left: 16%;
+            width: 7%;
+            height: 16%;
+            background: linear-gradient(180deg, #fff8e0 0%, #fff0cc 100%);
+            border: 2px solid #cc8800;
+            box-shadow: 2px 2px 6px rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            padding: 4px;
+        }
+
+        .safety-icon {
+            font-size: 1.2em;
+        }
+
+        .safety-lines {
+            width: 80%;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .safety-line {
+            height: 2px;
+            background: rgba(100,80,0,0.3);
+            border-radius: 1px;
+        }
+
+        /* 소화기 */
+        .fire-extinguisher {
+            position: absolute;
+            bottom: 34%;
+            right: 1.5%;
+            width: 3%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .ext-head {
+            width: 55%;
+            height: 20%;
+            background: linear-gradient(90deg, #cc2222 0%, #ee4444 50%, #cc2222 100%);
+            border-radius: 50% 50% 0 0;
+            position: relative;
+        }
+
+        .ext-nozzle {
+            position: absolute;
+            top: 0; right: -60%;
+            width: 60%; height: 40%;
+            background: #888;
+            border-radius: 0 3px 3px 0;
+        }
+
+        .ext-body {
+            width: 100%;
+            height: 75px;
+            background: linear-gradient(90deg, #cc2222 0%, #ff4444 40%, #dd3333 70%, #bb2020 100%);
+            border-radius: 5px;
+            box-shadow: inset -4px 0 8px rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .ext-label {
+            color: rgba(255,255,255,0.8);
+            font-size: 0.35em;
+            font-weight: bold;
+            writing-mode: vertical-rl;
+            letter-spacing: 1px;
+        }
+
+        .ext-base {
+            width: 110%;
+            height: 8px;
+            background: linear-gradient(180deg, #aa1818 0%, #881010 100%);
+            border-radius: 0 0 4px 4px;
+        }
+
+        /* 쓰레기통 */
+        .trash-bin {
+            position: absolute;
+            bottom: 33%;
+            left: 1.5%;
+            width: 3.5%;
+        }
+
+        .bin-lid {
+            width: 105%;
+            height: 10px;
+            background: linear-gradient(180deg, #444 0%, #333 100%);
+            border-radius: 3px 3px 0 0;
+            margin-left: -2.5%;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+        }
+
+        .bin-body {
+            width: 100%;
+            height: 55px;
+            background: linear-gradient(180deg, #555 0%, #3a3a3a 100%);
+            border-radius: 0 0 5px 5px;
+            border: 1px solid #666;
+        }
+
+        .bin-stripe {
+            position: absolute;
+            top: 30%;
+            width: 100%;
+            height: 15%;
+            background: rgba(255,255,0,0.25);
+        }
+
+        /* 싱크대 */
+        .sink {
+            position: absolute;
+            bottom: 33%;
+            right: 6%;
+            width: 8%;
+        }
+
+        .sink-faucet {
+            width: 6px;
+            height: 25px;
+            background: linear-gradient(90deg, #aaa 0%, #ddd 50%, #aaa 100%);
+            border-radius: 3px 3px 0 0;
+            margin: 0 auto;
+            position: relative;
+        }
+
+        .sink-faucet::before {
+            content: '';
+            position: absolute;
+            top: 5px; left: -8px;
+            width: 22px; height: 5px;
+            background: linear-gradient(180deg, #ccc 0%, #aaa 100%);
+            border-radius: 3px;
+        }
+
+        .sink-basin {
+            width: 100%;
+            height: 28px;
+            background: linear-gradient(180deg, #d0d0d0 0%, #b0b0b0 100%);
+            border-radius: 0 0 6px 6px;
+            border: 2px solid #999;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .sink-basin::after {
+            content: '';
+            position: absolute;
+            bottom: 3px; left: 50%;
+            transform: translateX(-50%);
+            width: 12px; height: 4px;
+            background: #888;
+            border-radius: 2px;
+        }
+
+        /* 메인 콘텐츠 */
+        .main-content {
+            position: relative;
+            z-index: 10;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .title {
+            margin-top: 16px;
+            font-size: 1.85em;
+            font-weight: 900;
+            color: #ffffff;
+            text-shadow:
+                2px 2px 8px rgba(0,0,0,0.9),
+                0 0 20px rgba(100,200,255,0.6);
+            letter-spacing: 2px;
+            text-align: center;
+            padding: 0 20px;
+        }
+
+        .simulation-panel {
+            display: flex;
+            gap: 20px;
+            align-items: flex-start;
+            margin-top: 265px;
+            padding: 20px;
+            width: 95%;
+            max-width: 1100px;
+        }
+
+        .molecule-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            min-width: 200px;
+        }
+
+        .molecule-btn {
+            padding: 14px 20px;
+            font-size: 1em;
+            font-weight: 700;
+            color: #fff;
+            background: linear-gradient(135deg,
+                rgba(30,60,120,0.88) 0%,
+                rgba(20,40,90,0.92) 100%);
+            border: 2px solid rgba(100,180,255,0.5);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+            letter-spacing: 1px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            backdrop-filter: blur(8px);
+        }
+
+        .molecule-btn:hover {
+            background: linear-gradient(135deg,
+                rgba(50,100,200,0.92) 0%,
+                rgba(30,70,160,0.96) 100%);
+            border-color: rgba(100,200,255,0.85);
+            transform: translateY(-2px) scale(1.03);
+            box-shadow: 0 6px 20px rgba(50,150,255,0.5);
+        }
+
+        .molecule-btn.active {
+            background: linear-gradient(135deg,
+                rgba(0,150,255,0.92) 0%,
+                rgba(0,100,200,0.96) 100%);
+            border-color: #00ccff;
+            box-shadow:
+                0 0 20px rgba(0,200,255,0.6),
+                0 4px 15px rgba(0,0,0,0.4);
+            transform: translateY(-2px) scale(1.03);
+        }
+
+        .molecule-formula {
+            font-size: 0.8em;
+            opacity: 0.8;
+            margin-top: 3px;
+        }
+
+        .info-panel {
+            flex: 1;
+            background: linear-gradient(135deg,
+                rgba(10,20,50,0.93) 0%,
+                rgba(5,15,40,0.96) 100%);
+            border: 2px solid rgba(100,180,255,0.4);
+            border-radius: 16px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.7);
+            backdrop-filter: blur(12px);
+            display: none;
+            animation: fadeInPanel 0.4s ease;
+        }
+
+        .info-panel.visible { display: block; }
+
+        @keyframes fadeInPanel {
+            from { opacity: 0; transform: translateX(20px); }
+            to   { opacity: 1; transform: translateX(0); }
+        }
+
+        .panel-title {
+            font-size: 1.6em;
+            font-weight: 900;
+            color: #00ccff;
+            text-align: center;
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px rgba(0,200,255,0.5);
+            border-bottom: 2px solid rgba(0,200,255,0.3);
+            padding-bottom: 12px;
+        }
+
+        .panel-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .info-card {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(100,180,255,0.25);
+            border-radius: 10px;
+            padding: 14px;
+            text-align: center;
+        }
+
+        .info-card-title {
+            font-size: 0.78em;
+            color: #aaccff;
+            margin-bottom: 6px;
+            letter-spacing: 1px;
+            font-weight: 600;
+        }
+
+        .info-card-value {
+            font-size: 1.15em;
+            font-weight: 800;
+            color: #ffffff;
+        }
+
+        .polarity-polar {
+            color: #ff6666;
+            text-shadow: 0 0 8px rgba(255,100,100,0.6);
+        }
+
+        .polarity-nonpolar {
+            color: #66ff66;
+            text-shadow: 0 0 8px rgba(100,255,100,0.6);
+        }
+
+        .molecule-visual {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            margin: 10px 0;
+        }
+
+        .molecule-visual svg {
+            filter: drop-shadow(0 0 8px rgba(0,150,255,0.3));
+        }
+
+        .electron-info {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(100,180,255,0.25);
+            border-radius: 10px;
+            padding: 14px;
+            margin-top: 5px;
+        }
+
+        .electron-info-title {
+            font-size: 0.78em;
+            color: #aaccff;
+            margin-bottom: 8px;
+            letter-spacing: 1px;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        .electron-row {
+            display: flex;
+            justify-content: space-around;
+            text-align: center;
+        }
+
+        .electron-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .electron-label { font-size: 0.75em; color: #88aacc; }
+
+        .electron-value {
+            font-size: 1.2em;
+            font-weight: 800;
+            color: #ffdd66;
+        }
+
+        .electron-dot {
+            display: inline-block;
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: #ffdd66;
+            margin: 1px;
+            box-shadow: 0 0 4px rgba(255,220,100,0.8);
+        }
+
+        .electron-dots {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2px;
+            justify-content: center;
+            max-width: 40px;
+        }
+
+        .empty-hint {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 300px;
+            color: rgba(150,200,255,0.5);
+            font-size: 1em;
+            text-align: center;
+        }
+
+        .empty-hint .arrow {
+            font-size: 2em;
+            margin-bottom: 10px;
+            animation: bounce 1.5s infinite;
+        }
+
+        @keyframes bounce {
+            0%,100% { transform: translateX(0); }
+            50%      { transform: translateX(-10px); }
+        }
+
+        @media (max-width: 700px) {
+            .simulation-panel { flex-direction: column; margin-top: 220px; }
+            .panel-grid { grid-template-columns: 1fr; }
+            .title { font-size: 1.3em; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════
+     과학실 배경
+══════════════════════════════════════ -->
+<div class="lab-background">
+
+    <!-- 천장 -->
+    <div class="ceiling"></div>
+
+    <!-- 형광등 -->
+    <div class="fluorescent-light"></div>
+    <div class="light-beam"></div>
+
+    <!-- 벽 -->
+    <div class="wall"></div>
+    <div class="wall-tiles"></div>
+
+    <!-- 햇빛 줄기 -->
+    <div class="sunbeam sunbeam-left"></div>
+    <div class="sunbeam sunbeam-right"></div>
+
+    <!-- 창문 왼쪽 -->
+    <div class="window window-left">
+        <div class="window-glare"></div>
+    </div>
+
+    <!-- 창문 오른쪽 -->
+    <div class="window window-right">
+        <div class="window-glare"></div>
+    </div>
+
+    <!-- 칠판 -->
+    <div class="blackboard">
+        <div class="board-content">
+            <div class="board-title">분자의 구조와 극성</div>
+            <div class="chalk-line"></div>
+            <div class="chalk-formula">H₂O &nbsp; NH₃ &nbsp; CH₄ &nbsp; BF₃ &nbsp; BeCl₂</div>
+        </div>
+        <div class="eraser-mark"></div>
+        <div class="board-ledge">
+            <div class="chalk"></div>
+            <div class="chalk2"></div>
+        </div>
+    </div>
+
+    <!-- 주기율표 포스터 -->
+    <div class="periodic-table-poster">
+        <div class="poster-grid">
+            <!-- 18×7 셀 -->
+            <div class="poster-cell metal"></div><div class="poster-cell noble"></div>
+            <div class="poster-cell"></div><div class="poster-cell nonmetal"></div>
+            <div class="poster-cell metal"></div><div class="poster-cell noble"></div>
+            <div class="poster-cell nonmetal"></div><div class="poster-cell noble"></div>
+
+            <div class="poster-cell metal"></div><div class="poster-cell metal"></div>
+            <div class="poster-cell nonmetal"></div><div class="poster-cell metal"></div>
+            <div class="poster-cell metal"></div><div class="poster-cell noble"></div>
+            <div class="poster-cell nonmetal"></div><div class="poster-cell metal"></div>
+
+            <div class="poster-cell metal"></div><div class="poster-cell noble"></div>
+            <div class="poster-cell nonmetal"></div><div class="poster-cell metal"></div>
+            <div class="poster-cell metal"></div><div class="poster-cell noble"></div>
+            <div class="poster-cell nonmetal"></div><div class="poster-cell metal"></div>
+
+            <div class="poster-cell nonmetal"></div><div class="poster-cell metal"></div>
+            <div class="poster-cell noble"></div><div class="poster-cell nonmetal"></div>
+            <div class="poster-cell metal"></div><div class="poster-cell metal"></div>
+            <div class="poster-cell nonmetal"></div><div class="poster-cell noble"></div>
+
+            <div class="poster-cell metal"></div><div class="poster-cell metal"></div>
+            <div class="poster-cell nonmetal"></div><div class="poster-cell metal"></div>
+            <div class="poster-cell noble"></div><div class="poster-cell metal"></div>
+            <div class="poster-cell nonmetal"></div><div class="poster-cell metal"></div>
+
+            <div class="poster-cell noble"></div><div class="poster-cell nonmetal"></div>
+            <div class="poster-cell metal"></div><div class="poster-cell metal"></div>
+            <div class="poster-cell nonmetal"></div><div class="poster-cell noble"></div>
+            <div class="poster-cell metal"></div><div class="poster-cell nonmetal"></div>
+
+            <div class="poster-cell metal"></div><div class="poster-cell noble"></div>
+            <div class="poster-cell nonmetal"></div><div class="poster-cell metal"></div>
+            <div class="poster-cell metal"></div><div class="poster-cell nonmetal"></div>
+            <div class="poster-cell noble"></div><div class="poster-cell metal"></div>
+        </div>
+    </div>
+
+    <!-- 안전 수칙 포스터 -->
+    <div class="safety-poster">
+        <div class="safety-icon">⚠️</div>
+        <div class="safety-lines">
+            <div class="safety-line"></div>
+            <div class="safety-line"></div>
+            <div class="safety-line"></div>
+            <div class="safety-line"></div>
+        </div>
+    </div>
+
+    <!-- 바닥 & 타일 -->
+    <div class="floor"></div>
+    <div class="floor-tiles"></div>
+
+    <!-- 실험대 -->
+    <div class="lab-table">
+        <div class="table-top"></div>
+        <div class="table-front">
+            <div class="drawer drawer1"><div class="drawer-handle"></div></div>
+            <div class="drawer drawer2"><div class="drawer-handle"></div></div>
+            <div class="drawer drawer3"><div class="drawer-handle"></div></div>
+            <div class="drawer drawer4"><div class="drawer-handle"></div></div>
+        </div>
+    </div>
+
+    <!-- 실험대 위 기구들 -->
+    <div class="equipment-area">
+
+        <!-- 왼쪽 여백 -->
+        <div style="flex:1"></div>
+
+        <!-- 시험관 꽂이 -->
+        <div style="display:flex;align-items:flex-end;gap:5px;margin:0 10px;">
+            <div class="test-tube tt-blue"></div>
+            <div class="test-tube tt-red"></div>
+            <div class="test-tube tt-green"></div>
+            <div class="test-tube tt-yellow"></div>
+            <div class="test-tube tt-purple"></div>
+        </div>
+
+        <!-- 비커 1 (파란 용액) -->
+        <div class="beaker">
+            <div class="beaker-rim" style="position:relative">
+                <div class="beaker-spout"></div>
+            </div>
+            <div class="beaker-body">
+                <div class="beaker-liquid"
+                     style="height:55%;background:linear-gradient(180deg,rgba(80,160,255,0.5) 0%,rgba(40,100,220,0.75) 100%);border-radius:0 0 4px 4px;">
+                </div>
+            </div>
+        </div>
+
+        <!-- 에를렌마이어 플라스크 (초록 용액) -->
+        <div class="erlenmeyer">
+            <svg class="flask-svg" width="58" height="90" viewBox="0 0 58 90">
+                <rect x="22" y="0" width="14" height="22" rx="2"
+                      fill="rgba(180,230,180,0.3)" stroke="rgba(100,200,100,0.7)" stroke-width="1.5"/>
+                <path d="M 22 22 L 5 78 Q 5 88 29 88 Q 53 88 53 78 L 36 22 Z"
+                      fill="rgba(120,210,120,0.2)" stroke="rgba(100,200,100,0.7)" stroke-width="1.5"/>
+                <path d="M 10 65 Q 10 85 29 85 Q 48 85 48 65 Z"
+                      fill="rgba(60,180,60,0.6)"/>
+                <rect x="22" y="0" width="14" height="6" rx="2"
+                      fill="rgba(255,255,255,0.5)"/>
+                <!-- 하이라이트 -->
+                <line x1="10" y1="30" x2="8" y2="60"
+                      stroke="rgba(255,255,255,0.25)" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+        </div>
+
+        <!-- 분젠 버너 -->
+        <div class="bunsen-burner">
+            <div class="burner-flame"></div>
+            <div class="burner-collar"></div>
+            <div class="burner-tube"></div>
+            <div class="burner-base"></div>
+        </div>
+
+        <!-- 비커 2 (보라 용액) -->
+        <div class="beaker">
+            <div class="beaker-rim" style="position:relative">
+                <div class="beaker-spout"></div>
+            </div>
+            <div class="beaker-body">
+                <div class="beaker-liquid"
+                     style="height:40%;background:linear-gradient(180deg,rgba(180,80,255,0.45) 0%,rgba(130,30,200,0.7) 100%);border-radius:0 0 4px 4px;">
+                </div>
+            </div>
+        </div>
+
+        <!-- 둥근 플라스크 -->
+        <div class="round-flask">
+            <svg width="55" height="95" viewBox="0 0 55 95">
+                <rect x="20" y="0" width="15" height="28" rx="3"
+                      fill="rgba(200,180,255,0.3)" stroke="rgba(160,130,230,0.7)" stroke-width="1.5"/>
+                <circle cx="27.5" cy="65" r="28"
+                        fill="rgba(200,180,255,0.15)" stroke="rgba(160,130,230,0.7)" stroke-width="1.5"/>
+                <path d="M 5 72 A 28 28 0 0 0 50 72 A 28 28 0 0 1 5 72 Z"
+                      fill="rgba(140,100,220,0.55)"/>
+                <ellipse cx="17" cy="50" rx="5" ry="8"
+                         fill="rgba(255,255,255,0.18)"/>
+                <rect x="20" y="0" width="15" height="6" rx="2"
+                      fill="rgba(255,255,255,0.4)"/>
+            </svg>
+        </div>
+
+        <!-- 시약병들 -->
+        <div style="display:flex;align-items:flex-end;gap:4px;margin:0 8px;">
+            <div class="reagent-bottle">
+                <div class="bottle-cap" style="background:linear-gradient(180deg,#2244cc,#112288);"></div>
+                <div class="bottle-neck"></div>
+                <div class="bottle-body">
+                    <div class="bottle-liquid" style="background:rgba(50,100,255,0.6);"></div>
+                    <div class="bottle-label"></div>
+                </div>
+            </div>
+            <div class="reagent-bottle">
+                <div class="bottle-cap"></div>
+                <div class="bottle-neck" style="border-color:rgba(255,120,120,0.65);background:rgba(255,180,180,0.4);"></div>
+                <div class="bottle-body" style="border-color:rgba(255,120,120,0.65);background:rgba(255,200,200,0.25);">
+                    <div class="bottle-liquid" style="background:rgba(220,50,50,0.55);height:50%;"></div>
+                    <div class="bottle-label"></div>
+                </div>
+            </div>
+            <div class="reagent-bottle">
+                <div class="bottle-cap" style="background:linear-gradient(180deg,#228822,#115511);"></div>
+                <div class="bottle-neck" style="border-color:rgba(100,200,100,0.65);background:rgba(150,220,150,0.4);"></div>
+                <div class="bottle-body" style="border-color:rgba(100,200,100,0.65);background:rgba(180,230,180,0.25);">
+                    <div class="bottle-liquid" style="background:rgba(50,180,50,0.55);height:75%;"></div>
+                    <div class="bottle-label"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 오른쪽 여백 -->
+        <div style="flex:1"></div>
+    </div>
+
+    <!-- 소화기 -->
+    <div class="fire-extinguisher">
+        <div class="ext-head">
+            <div class="ext-nozzle"></div>
+        </div>
+        <div class="ext-body">
+            <div class="ext-label">소화기</div>
+        </div>
+        <div class="ext-base"></div>
+    </div>
+
+    <!-- 쓰레기통 -->
+    <div class="trash-bin">
+        <div class="bin-lid"></div>
+        <div class="bin-body" style="position:relative;">
+            <div class="bin-stripe"></div>
+        </div>
+    </div>
+
+    <!-- 싱크대 -->
+    <div class="sink">
+        <div class="sink-faucet"></div>
+        <div class="sink-basin"></div>
+    </div>
+
+</div><!-- /lab-background -->
+
+
+<!-- ══════════════════════════════════════
+     메인 콘텐츠
+══════════════════════════════════════ -->
+<div class="main-content">
+    <div class="title">⚗️ 분자의 구조와 극성 시뮬레이션</div>
+
+    <div class="simulation-panel">
+
+        <!-- 분자 버튼 목록 -->
+        <div class="molecule-list">
+            <button class="molecule-btn" onclick="showMolecule('BeCl2')" id="btn-BeCl2">
+                염화 베릴륨
+                <div class="molecule-formula">BeCl₂</div>
+            </button>
+            <button class="molecule-btn" onclick="showMolecule('BF3')" id="btn-BF3">
+                트라이플루오린화 붕소
+                <div class="molecule-formula">BF₃</div>
+            </button>
+            <button class="molecule-btn" onclick="showMolecule('CH4')" id="btn-CH4">
+                메테인
+                <div class="molecule-formula">CH₄</div>
+            </button>
+            <button class="molecule-btn" onclick="showMolecule('NH3')" id="btn-NH3">
+                암모니아
+                <div class="molecule-formula">NH₃</div>
+            </button>
+            <button class="molecule-btn" onclick="showMolecule('H2O')" id="btn-H2O">
+                물
+                <div class="molecule-formula">H₂O</div>
+            </button>
+        </div>
+
+        <!-- 정보 패널 -->
+        <div class="info-panel" id="infoPanel">
+            <div id="panelContent"></div>
+        </div>
+
+        <!-- 빈 패널 -->
+        <div class="info-panel visible" id="emptyPanel">
+            <div class="empty-hint">
+                <div class="arrow">👈</div>
+                <div>분자를 클릭하면<br>구조 정보가 표시됩니다!</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<script>
+const moleculeData = {
+
+    BeCl2: {
+        name:'염화 베릴륨', formula:'BeCl₂',
+        polarity:'무극성', shape:'선형', angle:'180°',
+        bondPairs:2, lonePairs:0, centerAtom:'Be',
+        svg:`<svg width="340" height="160" viewBox="0 0 340 160">
+          <line x1="97" y1="80" x2="143" y2="80" stroke="#aaddff" stroke-width="3"/>
+          <line x1="197" y1="80" x2="243" y2="80" stroke="#aaddff" stroke-width="3"/>
+          <circle cx="120" cy="71" r="3.5" fill="#ffdd66"/>
+          <circle cx="120" cy="89" r="3.5" fill="#ffdd66"/>
+          <circle cx="220" cy="71" r="3.5" fill="#ffdd66"/>
+          <circle cx="220" cy="89" r="3.5" fill="#ffdd66"/>
+          <circle cx="65"  cy="80" r="32" fill="#33aa33" stroke="#66ff66" stroke-width="2.5"/>
+          <text x="65" y="85" text-anchor="middle" fill="white" font-size="16" font-weight="bold" font-family="Arial">Cl</text>
+          <circle cx="170" cy="80" r="27" fill="#cc6600" stroke="#ffaa44" stroke-width="2.5"/>
+          <text x="170" y="85" text-anchor="middle" fill="white" font-size="16" font-weight="bold" font-family="Arial">Be</text>
+          <circle cx="275" cy="80" r="32" fill="#33aa33" stroke="#66ff66" stroke-width="2.5"/>
+          <text x="275" y="85" text-anchor="middle" fill="white" font-size="16" font-weight="bold" font-family="Arial">Cl</text>
+          <path d="M 128,62 A 45,45 0 0,1 212,62" fill="none" stroke="#ffdd44" stroke-width="1.5" stroke-dasharray="4,3"/>
+          <text x="170" y="50" text-anchor="middle" fill="#ffdd44" font-size="13" font-weight="bold">180°</text>
+          <text x="170" y="135" text-anchor="middle" fill="#aaddff" font-size="11">← 쌍극자 상쇄 →</text>
+        </svg>`
+    },
+
+    BF3: {
+        name:'트라이플루오린화 붕소', formula:'BF₃',
+        polarity:'무극성', shape:'평면 삼각형', angle:'120°',
+        bondPairs:3, lonePairs:0, centerAtom:'B',
+        svg:`<svg width="340" height="210" viewBox="0 0 340 210">
+          <line x1="170" y1="82" x2="170" y2="33" stroke="#aaddff" stroke-width="3"/>
+          <line x1="170" y1="82" x2="93"  y2="157" stroke="#aaddff" stroke-width="3"/>
+          <line x1="170" y1="82" x2="247" y2="157" stroke="#aaddff" stroke-width="3"/>
+          <circle cx="163" cy="55"  r="3" fill="#ffdd66"/>
+          <circle cx="177" cy="55"  r="3" fill="#ffdd66"/>
+          <circle cx="128" cy="121" r="3" fill="#ffdd66"/>
+          <circle cx="137" cy="133" r="3" fill="#ffdd66"/>
+          <circle cx="212" cy="121" r="3" fill="#ffdd66"/>
+          <circle cx="203" cy="133" r="3" fill="#ffdd66"/>
+          <circle cx="170" cy="22"  r="26" fill="#4444cc" stroke="#8888ff" stroke-width="2.5"/>
+          <text x="170" y="27" text-anchor="middle" fill="white" font-size="16" font-weight="bold" font-family="Arial">F</text>
+          <circle cx="170" cy="82"  r="26" fill="#cc6600" stroke="#ffaa44" stroke-width="2.5"/>
+          <text x="170" y="87" text-anchor="middle" fill="white" font-size="16" font-weight="bold" font-family="Arial">B</text>
+          <circle cx="83"  cy="165" r="26" fill="#4444cc" stroke="#8888ff" stroke-width="2.5"/>
+          <text x="83"  y="170" text-anchor="middle" fill="white" font-size="16" font-weight="bold" font-family="Arial">F</text>
+          <circle cx="257" cy="165" r="26" fill="#4444cc" stroke="#8888ff" stroke-width="2.5"/>
+          <text x="257" y="170" text-anchor="middle" fill="white" font-size="16" font-weight="bold" font-family="Arial">F</text>
+          <path d="M 158,57 A 26,26 0 0,0 144,103" fill="none" stroke="#ffdd44" stroke-width="1.5" stroke-dasharray="4,3"/>
+          <text x="126" y="82" text-anchor="middle" fill="#ffdd44" font-size="12" font-weight="bold">120°</text>
+          <text x="170" y="202" text-anchor="middle" fill="#aaddff" font-size="11">쌍극자 합 = 0 (무극성)</text>
+        </svg>`
+    },
+
+    CH4: {
+        name:'메테인', formula:'CH₄',
+        polarity:'무극성', shape:'정사면체', angle:'109.5°',
+        bondPairs:4, lonePairs:0, centerAtom:'C',
+        svg:`<svg width="340" height="230" viewBox="0 0 340 230">
+          <line x1="170" y1="100" x2="170" y2="28"  stroke="#aaddff" stroke-width="3"/>
+          <line x1="170" y1="100" x2="75"  y2="178" stroke="#aaddff" stroke-width="3"/>
+          <line x1="170" y1="100" x2="265" y2="178" stroke="#aaddff" stroke-width="3"/>
+          <line x1="170" y1="100" x2="232" y2="62"  stroke="#aaddff" stroke-width="2" stroke-dasharray="6,4"/>
+          <circle cx="162" cy="62"  r="3" fill="#ffdd66"/>
+          <circle cx="178" cy="62"  r="3" fill="#ffdd66"/>
+          <circle cx="118" cy="140" r="3" fill="#ffdd66"/>
+          <circle cx="126" cy="152" r="3" fill="#ffdd66"/>
+          <circle cx="222" cy="140" r="3" fill="#ffdd66"/>
+          <circle cx="214" cy="152" r="3" fill="#ffdd66"/>
+          <circle cx="202" cy="79"  r="3" fill="#ffdd66"/>
+          <circle cx="210" cy="69"  r="3" fill="#ffdd66"/>
+          <circle cx="170" cy="22"  r="23" fill="#777777" stroke="#cccccc" stroke-width="2"/>
+          <text x="170" y="27" text-anchor="middle" fill="white" font-size="14" font-weight="bold" font-family="Arial">H</text>
+          <circle cx="65"  cy="186" r="23" fill="#777777" stroke="#cccccc" stroke-width="2"/>
+          <text x="65"  y="191" text-anchor="middle" fill="white" font-size="14" font-weight="bold" font-family="Arial">H</text>
+          <circle cx="275" cy="186" r="23" fill="#777777" stroke="#cccccc" stroke-width="2"/>
+          <text x="275" y="191" text-anchor="middle" fill="white" font-size="14" font-weight="bold" font-family="Arial">H</text>
+          <circle cx="240" cy="57"  r="20" fill="#555555" stroke="#aaaaaa" stroke-width="2"/>
+          <text x="240" y="62" text-anchor="middle" fill="white" font-size="13" font-weight="bold" font-family="Arial">H</text>
+          <circle cx="170" cy="100" r="30" fill="#cc4400" stroke="#ff8844" stroke-width="2.5"/>
+          <text x="170" y="105" text-anchor="middle" fill="white" font-size="17" font-weight="bold" font-family="Arial">C</text>
+          <path d="M 154,75 A 28,28 0 0,1 192,78" fill="none" stroke="#ffdd44" stroke-width="1.5" stroke-dasharray="4,3"/>
+          <text x="173" y="64" text-anchor="middle" fill="#ffdd44" font-size="11" font-weight="bold">109.5°</text>
+          <text x="170" y="222" text-anchor="middle" fill="#aaddff" font-size="11">정사면체 구조 (3D)</text>
+        </svg>`
+    },
+
+    NH3: {
+        name:'암모니아', formula:'NH₃',
+        polarity:'극성', shape:'삼각뿔형', angle:'107°',
+        bondPairs:3, lonePairs:1, centerAtom:'N',
+        svg:`<svg width="340" height="230" viewBox="0 0 340 230">
+          <defs>
+            <marker id="arrowNH3" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L0,6 L8,3 z" fill="#ff4444"/>
+            </marker>
+          </defs>
+          <line x1="170" y1="110" x2="75"  y2="185" stroke="#aaddff" stroke-width="3"/>
+          <line x1="170" y1="110" x2="265" y2="185" stroke="#aaddff" stroke-width="3"/>
+          <line x1="170" y1="110" x2="170" y2="188" stroke="#aaddff" stroke-width="3"/>
+          <circle cx="118" cy="148" r="3" fill="#ffdd66"/>
+          <circle cx="127" cy="160" r="3" fill="#ffdd66"/>
+          <circle cx="213" cy="148" r="3" fill="#ffdd66"/>
+          <circle cx="222" cy="160" r="3" fill="#ffdd66"/>
+          <circle cx="162" cy="151" r="3" fill="#ffdd66"/>
+          <circle cx="178" cy="151" r="3" fill="#ffdd66"/>
+          <circle cx="65"  cy="193" r="23" fill="#777777" stroke="#cccccc" stroke-width="2"/>
+          <text x="65"  y="198" text-anchor="middle" fill="white" font-size="14" font-weight="bold" font-family="Arial">H</text>
+          <circle cx="275" cy="193" r="23" fill="#777777" stroke="#cccccc" stroke-width="2"/>
+          <text x="275" y="198" text-anchor="middle" fill="white" font-size="14" font-weight="bold" font-family="Arial">H</text>
+          <circle cx="170" cy="196" r="23" fill="#777777" stroke="#cccccc" stroke-width="2"/>
+          <text x="170" y="201" text-anchor="middle" fill="white" font-size="14" font-weight="bold" font-family="Arial">H</text>
+          <circle cx="170" cy="110" r="30" fill="#2255cc" stroke="#5588ff" stroke-width="2.5"/>
+          <text x="170" y="115" text-anchor="middle" fill="white" font-size="17" font-weight="bold" font-family="Arial">N</text>
+          <circle cx="155" cy="73" r="5.5" fill="#ff4444" stroke="#ff8888" stroke-width="1.5"/>
+          <circle cx="185" cy="73" r="5.5" fill="#ff4444" stroke="#ff8888" stroke-width="1.5"/>
+          <text x="170" y="60" text-anchor="middle" fill="#ff7777" font-size="11" font-weight="bold">비공유 전자쌍</text>
+          <path d="M 133,158 A 40,40 0 0,0 207,158" fill="none" stroke="#ffdd44" stroke-width="1.5" stroke-dasharray="4,3"/>
+          <text x="170" y="176" text-anchor="middle" fill="#ffdd44" font-size="12" font-weight="bold">107°</text>
+          <line x1="170" y1="68" x2="170" y2="30" stroke="#ff4444" stroke-width="2" marker-end="url(#arrowNH3)"/>
+          <text x="170" y="20" text-anchor="middle" fill="#ff6666" font-size="10">쌍극자 방향</text>
+        </svg>`
+    },
+
+    H2O: {
+        name:'물', formula:'H₂O',
+        polarity:'극성', shape:'굽은형', angle:'104.5°',
+        bondPairs:2, lonePairs:2, centerAtom:'O',
+        svg:`<svg width="340" height="220" viewBox="0 0 340 220">
+          <defs>
+            <marker id="arrowH2O" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L0,6 L8,3 z" fill="#ff4444"/>
+            </marker>
+          </defs>
+          <line x1="170" y1="118" x2="93"  y2="175" stroke="#aaddff" stroke-width="3"/>
+          <line x1="170" y1="118" x2="247" y2="175" stroke="#aaddff" stroke-width="3"/>
+          <circle cx="127" cy="143" r="3.5" fill="#ffdd66"/>
+          <circle cx="136" cy="155" r="3.5" fill="#ffdd66"/>
+          <circle cx="213" cy="143" r="3.5" fill="#ffdd66"/>
+          <circle cx="204" cy="155" r="3.5" fill="#ffdd66"/>
+          <circle cx="78"  cy="183" r="24" fill="#777777" stroke="#cccccc" stroke-width="2"/>
+          <text x="78"  y="188" text-anchor="middle" fill="white" font-size="14" font-weight="bold" font-family="Arial">H</text>
+          <circle cx="262" cy="183" r="24" fill="#777777" stroke="#cccccc" stroke-width="2"/>
+          <text x="262" y="188" text-anchor="middle" fill="white" font-size="14" font-weight="bold" font-family="Arial">H</text>
+          <circle cx="170" cy="118" r="30" fill="#cc2222" stroke="#ff5555" stroke-width="2.5"/>
+          <text x="170" y="123" text-anchor="middle" fill="white" font-size="17" font-weight="bold" font-family="Arial">O</text>
+          <circle cx="150" cy="82" r="5.5" fill="#ff4444" stroke="#ff8888" stroke-width="1.5"/>
+          <circle cx="163" cy="75" r="5.5" fill="#ff4444" stroke="#ff8888" stroke-width="1.5"/>
+          <circle cx="177" cy="75" r="5.5" fill="#ff4444" stroke="#ff8888" stroke-width="1.5"/>
+          <circle cx="190" cy="82" r="5.5" fill="#ff4444" stroke="#ff8888" stroke-width="1.5"/>
+          <text x="170" y="63" text-anchor="middle" fill="#ff7777" font-size="11" font-weight="bold">비공유 전자쌍 2쌍</text>
+          <path d="M 120,158 A 58,58 0 0,0 220,158" fill="none" stroke="#ffdd44" stroke-width="1.5" stroke-dasharray="4,3"/>
+          <text x="170" y="175" text-anchor="middle" fill="#ffdd44" font-size="12" font-weight="bold">104.5°</text>
+          <line x1="170" y1="78" x2="170" y2="38" stroke="#ff4444" stroke-width="2" marker-end="url(#arrowH2O)"/>
+          <text x="170" y="28" text-anchor="middle" fill="#ff6666" font-size="10">쌍극자 방향</text>
+        </svg>`
+    }
+};
+
+function showMolecule(key) {
+    const data = moleculeData[key];
+    if (!data) return;
+
+    document.querySelectorAll('.molecule-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('btn-' + key).classList.add('active');
+    document.getElementById('emptyPanel').style.display = 'none';
+
+    const isPolar    = data.polarity === '극성';
+    const polarClass = isPolar ? 'polarity-polar' : 'polarity-nonpolar';
+    const polarEmoji = isPolar ? '🔴' : '🟢';
+
+    let bondDots = '';
+    for (let i = 0; i < data.bondPairs; i++)
+        bondDots += '<span class="electron-dot"></span>';
+
+    let loneDots = '';
+    for (let i = 0; i < data.lonePairs; i++)
+        loneDots += '<span class="electron-dot" style="background:#ff4444;box-shadow:0 0 4px rgba(255,100,100,0.8);"></span>';
+
+    document.getElementById('panelContent').innerHTML = `
+        <div class="panel-title">${data.name} (${data.formula})</div>
+        <div class="panel-grid">
+            <div class="info-card">
+                <div class="info-card-title">🔬 극성 여부</div>
+                <div class="info-card-value ${polarClass}">${polarEmoji} ${data.polarity} 분자</div>
+            </div>
+            <div class="info-card">
+                <div class="info-card-title">📐 분자 구조</div>
+                <div class="info-card-value">${data.shape}</div>
+            </div>
+            <div class="info-card">
+                <div class="info-card-title">📏 결합각</div>
+                <div class="info-card-value">${data.angle}</div>
+            </div>
+            <div class="info-card">
+                <div class="info-card-title">🧪 중심 원자</div>
+                <div class="info-card-value">${data.centerAtom}</div>
+            </div>
+        </div>
+        <div class="molecule-visual">${data.svg}</div>
+        <div class="electron-info">
+            <div class="electron-info-title">⚡ 공유 전자쌍의 배열 (중심 원자 기준)</div>
+            <div class="electron-row">
+                <div class="electron-item">
+                    <div class="electron-label">공유 전자쌍</div>
+                    <div class="electron-value">${data.bondPairs}쌍</div>
+                    <div class="electron-dots">${bondDots}</div>
+                </div>
+                <div class="electron-item">
+                    <div class="electron-label">비공유 전자쌍</div>
+                    <div class="electron-value">${data.lonePairs}쌍</div>
+                    <div class="electron-dots">${loneDots}</div>
+                </div>
+                <div class="electron-item">
+                    <div class="electron-label">전체 전자쌍</div>
+                    <div class="electron-value">${data.bondPairs + data.lonePairs}쌍</div>
+                </div>
+            </div>
+        </div>`;
+
+    const panel = document.getElementById('infoPanel');
+    panel.classList.add('visible');
+    panel.style.animation = 'none';
+    panel.offsetHeight;
+    panel.style.animation = 'fadeInPanel 0.4s ease';
+}
+</script>
+</body>
+</html>
